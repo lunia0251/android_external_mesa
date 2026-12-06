@@ -19,6 +19,7 @@
 
 #include "util/disk_cache.h"
 #include "util/ralloc.h"
+#include "util/detect_os.h"
 #include "util/os_misc.h"
 #include "util/u_debug.h"
 
@@ -1321,7 +1322,11 @@ VkResult pvr_physical_device_init(struct pvr_physical_device *pdevice,
       goto err_pvr_winsys_destroy;
 
    if (!pvr_device_is_conformant(&pdevice->dev_info)) {
-      if (!os_get_option("PVR_I_WANT_A_BROKEN_VULKAN_DRIVER")) {
+      /* Android HAL clients have no environment to opt in with, and its
+       * Android.mk only builds this driver into an image for such a device.
+       */
+      if (!DETECT_OS_ANDROID &&
+          !os_get_option("PVR_I_WANT_A_BROKEN_VULKAN_DRIVER")) {
          result = vk_errorf(instance,
                             VK_ERROR_INCOMPATIBLE_DRIVER,
                             "WARNING: powervr is not a conformant Vulkan "
