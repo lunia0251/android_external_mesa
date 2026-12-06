@@ -383,6 +383,7 @@ static unsigned get_pbe_stride_align(const struct pvr_device_info *dev_info);
 
 static VkResult pvr_pick_modifier(const VkImageCreateInfo *pCreateInfo,
                                   unsigned pbe_stride_align,
+                                  unsigned pitch_align,
                                   uint64_t *modifier,
                                   VkDeviceSize *offset)
 {
@@ -405,6 +406,7 @@ static VkResult pvr_pick_modifier(const VkImageCreateInfo *pCreateInfo,
 
    if (explicit_mod) {
       const uint32_t plane_count = vk_format_get_plane_count(pCreateInfo->format);
+      const VkDeviceSize row_pitch = explicit_mod->pPlaneLayouts[0].rowPitch;
 
       if (explicit_mod->drmFormatModifier != DRM_FORMAT_MOD_LINEAR ||
           explicit_mod->drmFormatModifierPlaneCount != plane_count)
@@ -426,13 +428,11 @@ static VkResult pvr_pick_modifier(const VkImageCreateInfo *pCreateInfo,
        */
       *offset = explicit_mod->pPlaneLayouts[0].offset;
 
-      if (explicit_mod->pPlaneLayouts[0].rowPitch %
-          (bpp * pbe_stride_align) != 0) {
+      /* The physical width is taken from the row pitch, in whole texels. */
+      if (row_pitch % pitch_align != 0 || row_pitch % bpp != 0)
          return VK_ERROR_INVALID_DRM_FORMAT_MODIFIER_PLANE_LAYOUT_EXT;
-      }
 
-      if (explicit_mod->pPlaneLayouts[0].rowPitch <
-          pCreateInfo->extent.width * bpp) {
+      if (row_pitch < pCreateInfo->extent.width * bpp) {
          return VK_ERROR_INVALID_DRM_FORMAT_MODIFIER_PLANE_LAYOUT_EXT;
       }
    }
@@ -502,8 +502,24 @@ VkResult pvr_image_init(struct pvr_device *device,
    image->alignment = device->pdevice->ws->page_size;
 
    if (pCreateInfo->tiling == VK_IMAGE_TILING_DRM_FORMAT_MODIFIER_EXT) {
+      unsigned pitch_align =
+         vk_format_get_blocksize(
+            vk_format_get_plane_format(pCreateInfo->format, 0)) *
+         pbe_stride_align;
+
+      /* G9P: a linear colour image's row pitch is in 64-byte units, whatever
+       * the texel size, so e.g. 8-byte texels need no 128-byte pitch.
+       * Multi-planar imports keep the per-plane texel-size rule.
+       */
+      if (PVR_HAS_FEATURE(&device->pdevice->dev_info, apple_g9p) &&
+          vk_format_get_plane_count(pCreateInfo->format) == 1 &&
+          !vk_format_is_depth_or_stencil(pCreateInfo->format) &&
+          !vk_format_is_compressed(pCreateInfo->format))
+         pitch_align = 64;
+
       VkResult res = pvr_pick_modifier(pCreateInfo,
                                        pbe_stride_align,
+                                       pitch_align,
                                        &image->vk.drm_format_mod,
                                        &image->import_offset);
       if (res != VK_SUCCESS)
