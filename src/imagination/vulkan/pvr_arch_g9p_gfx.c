@@ -1596,7 +1596,7 @@ g9p_compile_state(struct pvr_device *device, const VkGraphicsPipelineCreateInfo 
                         nir_metadata_control_flow, &v);
          }
          {
-            const unsigned zero = 0;
+            unsigned zero = 0;
 
             NIR_PASS(_, vs_nir, nir_shader_intrinsics_pass, view_index_constant,
                      nir_metadata_control_flow, &zero);
