@@ -12,6 +12,9 @@
 
 #include "g5p_usc.h"
 #include "pvr_physical_device.h"
+#ifdef VK_USE_PLATFORM_ANDROID_KHR
+#include "vk_android.h"
+#endif
 
 #include <sys/sysmacros.h>
 
@@ -187,6 +190,11 @@ static void pvr_physical_device_get_supported_extensions(
       .KHR_shader_terminate_invocation = true,
       .KHR_spirv_1_4 = true,
       .KHR_storage_buffer_storage_class = true,
+#ifdef VK_USE_PLATFORM_ANDROID_KHR
+      .ANDROID_external_memory_android_hardware_buffer =
+         vk_android_get_ugralloc() != NULL,
+      .ANDROID_native_buffer = vk_android_get_ugralloc() != NULL,
+#endif
       .KHR_swapchain = PVR_USE_WSI_PLATFORM,
       .KHR_swapchain_maintenance1 = PVR_USE_WSI_PLATFORM,
       .KHR_swapchain_mutable_format = PVR_USE_WSI_PLATFORM,
@@ -710,6 +718,10 @@ static bool pvr_physical_device_get_properties(
                   pdevice->instance->drirc.debug.force_vk_vendor : VK_VENDOR_ID_IMAGINATION,
       .deviceID = dev_info->ident.device_id,
       .deviceType = VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU,
+#ifdef VK_USE_PLATFORM_ANDROID_KHR
+      /* VK_ANDROID_native_buffer */
+      .sharedImage = vk_android_get_front_buffer_usage() != 0,
+#endif
       /* deviceName and pipelineCacheUUID are filled below .*/
 
       /* G5P: 8192, the Orchard kernel's render-target bound (G5P_RU_MAX_DIM) and inside the A9's

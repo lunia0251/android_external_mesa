@@ -22,6 +22,9 @@
  */
 
 #include "pvr_bo_log.h"
+#ifdef VK_USE_PLATFORM_ANDROID_KHR
+#include "pvr_android.h"
+#endif
 #include "pvr_image.h"
 
 #include <assert.h>
@@ -445,6 +448,14 @@ VkResult pvr_CreateImage(VkDevice _device,
    VK_FROM_HANDLE(pvr_device, device, _device);
    struct pvr_image *image;
 
+#ifdef VK_USE_PLATFORM_ANDROID_KHR
+   if (pvr_android_is_gralloc_image(pCreateInfo))
+      return pvr_android_create_gralloc_image(_device,
+                                              pCreateInfo,
+                                              pAllocator,
+                                              pImage);
+#endif
+
    if (wsi_common_is_swapchain_image(pCreateInfo)) {
       return wsi_common_create_swapchain_image(&device->pdevice->wsi_device,
                                                pCreateInfo,
@@ -761,7 +772,8 @@ VkResult pvr_BindImageMemory2(VkDevice _device,
       VkDeviceSize offset = pBindInfos[i].memoryOffset;
       VkResult result;
 
-#if defined(PVR_USE_WSI_PLATFORM)
+/* Android swapchains come from the platform loader, not Mesa WSI. */
+#if defined(PVR_USE_WSI_PLATFORM) && !defined(VK_USE_PLATFORM_ANDROID_KHR)
       const VkBindImageMemorySwapchainInfoKHR *swapchain_info =
          vk_find_struct_const(pBindInfos[i].pNext,
                               BIND_IMAGE_MEMORY_SWAPCHAIN_INFO_KHR);
@@ -777,8 +789,22 @@ VkResult pvr_BindImageMemory2(VkDevice _device,
       }
 #endif
 
+#ifdef VK_USE_PLATFORM_ANDROID_KHR
+      if (!mem && image->vk.android_deferred_create_info) {
+         VkDeviceMemory anb_memory;
+
+         result =
+            pvr_android_get_wsi_memory(device, &pBindInfos[i], &anb_memory);
+         if (result != VK_SUCCESS)
+            return result;
+
+         mem = pvr_device_memory_from_handle(anb_memory);
+         offset = 0;
+      }
+#endif
+
       bool swapchain_bound = false;
-#if defined(PVR_USE_WSI_PLATFORM)
+#if defined(PVR_USE_WSI_PLATFORM) && !defined(VK_USE_PLATFORM_ANDROID_KHR)
       swapchain_bound = swapchain_info && swapchain_info->swapchain != VK_NULL_HANDLE;
 #endif
       if (pvr_image_lazy_qualifies(device, image, mem, swapchain_bound)) {

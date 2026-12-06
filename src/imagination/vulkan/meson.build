@@ -130,6 +130,10 @@ common_per_arch_files += files(
   'pvr_arch_xfb.c',
 )
 
+if with_platform_android
+  pvr_files += files('pvr_android.c')
+endif
+
 if with_imagination_srv
   pvr_files += files(
     'winsys/pvrsrvkm/pvr_srv.c',

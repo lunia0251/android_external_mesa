@@ -41,6 +41,9 @@
 #include "pvr_formats.h"
 #include "pvr_macros.h"
 #include "pvr_physical_device.h"
+#ifdef VK_USE_PLATFORM_ANDROID_KHR
+#include "vk_android.h"
+#endif
 
 #include "util/bitpack_helpers.h"
 #include "util/bitscan.h"
@@ -1064,6 +1067,17 @@ VkResult pvr_GetPhysicalDeviceImageFormatProperties2(
             VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT |
             VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT;
          break;
+#ifdef VK_USE_PLATFORM_ANDROID_KHR
+      case VK_EXTERNAL_MEMORY_HANDLE_TYPE_ANDROID_HARDWARE_BUFFER_BIT_ANDROID:
+         result = vk_android_get_ahb_image_properties(physicalDevice,
+                                                      pImageFormatInfo,
+                                                      pImageFormatProperties);
+         if (result != VK_SUCCESS)
+            return result;
+         /* An explicit (linear) layout has a single level */
+         pImageFormatProperties->imageFormatProperties.maxMipLevels = 1;
+         break;
+#endif
       default:
          return vk_error(pdevice, VK_ERROR_FORMAT_NOT_SUPPORTED);
       }
@@ -1108,6 +1122,16 @@ void pvr_GetPhysicalDeviceExternalBufferProperties(
     * handleType == 0.
     */
    assert(pExternalBufferInfo->handleType != 0);
+
+#ifdef VK_USE_PLATFORM_ANDROID_KHR
+   if (pExternalBufferInfo->handleType ==
+       VK_EXTERNAL_MEMORY_HANDLE_TYPE_ANDROID_HARDWARE_BUFFER_BIT_ANDROID) {
+      vk_android_get_ahb_buffer_properties(physicalDevice,
+                                           pExternalBufferInfo,
+                                           pExternalBufferProperties);
+      return;
+   }
+#endif
 
    /* All of the current flags are for sparse which we don't support. */
    if (pExternalBufferInfo->flags)

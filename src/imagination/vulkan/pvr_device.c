@@ -29,6 +29,9 @@
 
 #include "pvr_bo_log.h"
 #include "pvr_device.h"
+#ifdef VK_USE_PLATFORM_ANDROID_KHR
+#include "pvr_android.h"
+#endif
 
 #include <assert.h>
 #include <fcntl.h>
@@ -215,6 +218,14 @@ VkResult pvr_AllocateMemory(VkDevice _device,
 {
    const VkImportMemoryFdInfoKHR *fd_info = NULL;
    VK_FROM_HANDLE(pvr_device, device, _device);
+
+#ifdef VK_USE_PLATFORM_ANDROID_KHR
+   if (pvr_android_is_ahb_memory(pAllocateInfo))
+      return pvr_android_allocate_ahb_memory(_device,
+                                             pAllocateInfo,
+                                             pAllocator,
+                                             pMem);
+#endif
 
    if (vk_device_is_lost_no_report(&device->vk)) {
       if (unlikely(device->bo_log))
