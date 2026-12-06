@@ -45,6 +45,7 @@
 #include "vk_alloc.h"
 #include "vk_drm_syncobj.h"
 #include "vk_log.h"
+#include "util/detect_os.h"
 #include "util/log.h"
 #include "util/u_atomic.h"
 #include "util/os_time.h"
@@ -1008,7 +1009,12 @@ VkResult pvr_drm_winsys_create(const int render_fd,
                           sizeof(struct pvr_drm_winsys_bo),
                           512);
    simple_mtx_init(&drm_ws->tmp_syncobjs.lock, mtx_plain);
-   drm_ws->import_cache.enabled = debug_get_bool_option("PVR_IMPORT_CACHE", true);
+   /* Off on Android: every process that samples a window buffer (system_server,
+    * SystemUI, SurfaceFlinger...) would keep up to the LRU's 64 MiB of buffers
+    * the app has freed, and gralloc's are scarce (CMA, on the A10).
+    */
+   drm_ws->import_cache.enabled =
+      debug_get_bool_option("PVR_IMPORT_CACHE", !DETECT_OS_ANDROID);
    /* 2 s: a 32-surface video decode pool at 24 fps comes back to each
     * surface every 1.33 s and must stay cached.
     */
