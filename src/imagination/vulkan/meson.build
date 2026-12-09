@@ -234,7 +234,9 @@ endforeach
 
 
 libvulkan_powervr_mesa = shared_library(
-  'vulkan_powervr_mesa',
+  # Android loads the HAL as vulkan.imagination, the name upstream Mesa
+  # gives this library; Orchard's Linux packages keep vulkan_powervr_mesa.
+  with_platform_android ? 'vulkan_imagination' : 'vulkan_powervr_mesa',
   [pvr_files, pvr_entrypoints, pvr_drirc, pvr_errlog_gen, u_format_pack_h],
   include_directories : [
     pvr_includes,
